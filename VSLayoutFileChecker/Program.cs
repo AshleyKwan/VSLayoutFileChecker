@@ -14,6 +14,34 @@ using System.Text.Json.Serialization;
 using VSLayoutFile;
 
 
+public class PayloadValidationResult
+{
+    public enum FixAction
+    {
+        Download,
+        None,
+        NotReverify,
+        Reverify,
+        Redownload,
+        Skip   ,    
+        Success
+    }
+
+    public enum StateResult
+    {
+        DynamicEndpoint,
+        NotExist,
+        NotVaild,        
+        NoSHA2Value
+
+    }
+
+    public FixAction Action { get; set; }
+
+    public StateResult State { get; set; }
+
+}
+
 public class VSLayoutFileChecker
 {
 
@@ -24,9 +52,12 @@ public class VSLayoutFileChecker
         NotDownload
     }
 
+
+
     static Dictionary<string, string> envirVarrible = new Dictionary<string, string>();
     public static void Main(string[] args)
     {
+
         string layoutPath = null!;
         string packagePath = null!;
         string catalogPath = null!;
@@ -42,7 +73,7 @@ public class VSLayoutFileChecker
         string[] productArch = { null!, "neutral", "x86", "x64", "arm64" };
         string[] macingeArch = { null!, "neutral", "x86", "x64", "arm64" };
 
-        Dictionary<string, string> errPackagePayload = new Dictionary<string, string>();
+        Dictionary<string, PayloadValidationResult> errPackagePayload = new Dictionary<string, PayloadValidationResult>();
 
 
         //split the args for the command line
@@ -278,7 +309,10 @@ public class VSLayoutFileChecker
                             if (payload.isDynamicEndpoint && !noDynamicEndpointAllow)
                             {
 
-                                errPackagePayload[$"{packagePath}\\{payload.fileName}"] = " is dynamic endpoint.";
+                                PayloadValidationResult vaildResult = new PayloadValidationResult();
+                                vaildResult.State = PayloadValidationResult.StateResult.DynamicEndpoint;
+
+                                errPackagePayload[$"{packagePath}\\{payload.fileName}"] = vaildResult;
 
                                 Console.ForegroundColor = ConsoleColor.Green;
                                 Console.WriteLine($"is dynamic endpoint. Skip checking.");
@@ -323,7 +357,12 @@ public class VSLayoutFileChecker
                             {
                                 if (payload.sha256 == null)
                                 {
-                                    errPackagePayload[$"{packagePath}\\{payload.fileName}"] = " not include sha2 value.";
+
+                                    PayloadValidationResult vaildResult = new PayloadValidationResult();
+                                    vaildResult.State = PayloadValidationResult.StateResult.NoSHA2Value;
+
+
+                                    errPackagePayload[$"{packagePath}\\{payload.fileName}"] = vaildResult;
                                     Console.ForegroundColor = ConsoleColor.Yellow;
                                     Console.WriteLine($"{payload.fileName} not include sha2 value, no check sha256.", Console.ForegroundColor);
                                     Console.ForegroundColor = ConsoleColor.White;
@@ -333,9 +372,14 @@ public class VSLayoutFileChecker
 
                                 do
                                 {
+                                    PayloadValidationResult vaildResult = new PayloadValidationResult();
+
                                     if (!VerifyFile(envirVarrible["[Payload]"], payload.sha256))
                                     {
-                                        errPackagePayload[$"{packagePath}\\{payload.fileName}"] = " is not vaild.";
+                                        vaildResult.State = PayloadValidationResult.StateResult.NotVaild;
+
+
+                                        errPackagePayload[$"{packagePath}\\{payload.fileName}"] = vaildResult;
 
                                         Console.ForegroundColor = ConsoleColor.Red;
                                         Console.WriteLine($"is not vaild.", Console.ForegroundColor);
@@ -347,6 +391,8 @@ public class VSLayoutFileChecker
                                             userKeyInfo = Console.ReadKey();
                                             Console.Write("...");
                                         }
+
+
                                     }
                                     else
                                     {
@@ -359,11 +405,19 @@ public class VSLayoutFileChecker
                                     }
 
                                     if (userKeyInfo.Key == ConsoleKey.Y)
+                                    {
+                                        vaildResult.Action = PayloadValidationResult.FixAction.Reverify;
+
                                         continue;
+                                    }
                                     else if (userKeyInfo.Key == ConsoleKey.N)
+                                    {
+                                        vaildResult.Action = PayloadValidationResult.FixAction.NotReverify;
                                         break;
+                                    }
                                     else if (userKeyInfo.Key == ConsoleKey.D || isAutoFix)
                                     {
+                                        vaildResult.Action = PayloadValidationResult.FixAction.Redownload;
                                         try
                                         {
                                             DownloadFileHandler(payload.url, envirVarrible["[Payload]"], layoutPath, packagePath, payload.sha256!);
@@ -372,21 +426,25 @@ public class VSLayoutFileChecker
                                         catch (WebException)
                                         {
                                             //  Console.WriteLine($"Error with exception:{payload.url}");
-                                          
+
                                         }
 
                                         break;
                                     }
                                     else
                                     {
-                                        userKeyInfo= Console.ReadKey();
+                                        userKeyInfo = Console.ReadKey();
                                         continue;
                                     }
                                 } while (true);
                             }
                             else
                             {
-                                errPackagePayload[$"{packagePath}\\{payload.fileName}"] = " file not exist.";
+                                PayloadValidationResult vaildResult = new PayloadValidationResult();
+                                vaildResult.State = PayloadValidationResult.StateResult.NotExist;
+
+
+                                errPackagePayload[$"{packagePath}\\{payload.fileName}"] = vaildResult;
 
                                 Console.ForegroundColor = ConsoleColor.Red;
                                 Console.WriteLine($"file not exist.", Console.ForegroundColor);
@@ -414,13 +472,13 @@ public class VSLayoutFileChecker
                                         try
                                         {
                                             DownloadFileHandler(payload.url, envirVarrible["[Payload]"], layoutPath, packagePath, payload.sha256!);
-                                         
+
                                         }
                                         catch (WebException)
                                         {
                                             //Console.WriteLine($"Error with exception:{payload.url}");                                            
                                         }
-                                        
+
                                         break; // exit the while even the missing payload was finish the download process.
                                     }
                                     else if (userKeyInfo.Key == ConsoleKey.N)
@@ -501,8 +559,68 @@ public class VSLayoutFileChecker
                 Console.WriteLine(new string('=', 80));
                 foreach (string a in errPackagePayload.Keys)
                 {
-                    Console.WriteLine($"{a} {errPackagePayload[a]}");
+
+                    PayloadValidationResult vaildResult = errPackagePayload[a];
+
+
+                    // Reset the console foreground color to white and write the packaget name.
+                    Console.ForegroundColor = ConsoleColor.White;
+                    Console.Write($"{a}");
+
+                    // write the payload file state
+                    switch (errPackagePayload[a].State)
+                    {
+                        case PayloadValidationResult.StateResult.NotExist:
+                            Console.ForegroundColor = ConsoleColor.Red;
+                            Console.WriteLine($" file do not exist.");
+                            break;
+                        case PayloadValidationResult.StateResult.NotVaild:
+                            Console.ForegroundColor = ConsoleColor.Red;
+                            Console.WriteLine($" is not vaild.");
+                            break;
+                        case PayloadValidationResult.StateResult.NoSHA2Value:
+                            Console.ForegroundColor = ConsoleColor.Green;
+                            Console.WriteLine($" is not include SHA 2 valaue.");
+                            break;
+                        case PayloadValidationResult.StateResult.DynamicEndpoint:
+                            Console.ForegroundColor = ConsoleColor.Green;
+                            Console.WriteLine($" is a dynamic endpoint.");
+                            break;
+                    }
+
+                    // write the action for fix it.
+                    switch (errPackagePayload[a].Action)
+                    {
+                        case PayloadValidationResult.FixAction.Download:
+                            Console.ForegroundColor = ConsoleColor.Green;
+                            Console.WriteLine($", Download.");
+                            break;
+                        case PayloadValidationResult.FixAction.NotReverify:
+                            Console.ForegroundColor = ConsoleColor.Red;
+                            Console.WriteLine($", Not re-verify.");
+                            break;
+                        case PayloadValidationResult.FixAction.Redownload:
+                            Console.ForegroundColor = ConsoleColor.Yellow;
+                            Console.WriteLine($", Re-dwonload.");
+                            break;
+                        case PayloadValidationResult.FixAction.Reverify:
+                            Console.ForegroundColor = ConsoleColor.Green;
+                            Console.WriteLine($", Reverified.");
+                            break;
+                        case PayloadValidationResult.FixAction.Skip:
+                            Console.ForegroundColor = ConsoleColor.Green;
+                            Console.WriteLine($", Skip.");
+                            break;                 
+
+                    }
+
+
+
+                    //Console.WriteLine($"{a} {errPackagePayload[a]}");
                 }
+
+                Console.ForegroundColor = ConsoleColor.White;
+                //Console.Write($"{a}");
             }
             else
             {
@@ -521,7 +639,7 @@ public class VSLayoutFileChecker
 
     }
 
-    public static void DownloadFileHandler(string url, string fullFileName, string layoutPath, string packagePath, string hash)
+    public static PayloadValidationResult.FixAction DownloadFileHandler(string url, string fullFileName, string layoutPath, string packagePath, string hash)
     {
         Console.WriteLine("Downloading payload by WebClient...");
 
@@ -551,20 +669,24 @@ public class VSLayoutFileChecker
                 Console.WriteLine("Do you want to re-verify it? (Y:Yes, N:No)");
                 userKeyInfo = Console.ReadKey();
 
+
             }
             else
             {
                 Console.ForegroundColor = ConsoleColor.Green;
                 Console.WriteLine("OK", Console.ForegroundColor);
                 Console.ForegroundColor = ConsoleColor.White;
-
+                return PayloadValidationResult.FixAction.Success;
                 break;
             }
 
             if (userKeyInfo.Key == ConsoleKey.Y)
                 continue;
             else if (userKeyInfo.Key == ConsoleKey.N)
+            {
+                return PayloadValidationResult.FixAction.NotReverify;
                 break;
+            }
         } while (true);
 
 
