@@ -96,15 +96,17 @@ public class VSLayoutFileChecker
 
                     lang.AddRange(new string[] { null!, "neutral" });
 
+
                     for (int j = i + 1; j < args.Length; j++)
                     {
-                        if (args[j].StartsWith("--"))
+                        string a = args[j].ToLower();
+                        if (a.StartsWith("--"))
                         {
                             break;
                         }
                         else
                         {
-                            lang.Add(args[j].ToLower());
+                            lang.Add(a);
                         }
                     }
 
@@ -116,32 +118,33 @@ public class VSLayoutFileChecker
                     arch.Add(null!);
                     for (int j = i + 1; j < args.Length; j++)
                     {
+                        string a = args[j].ToLower();
                         if (args[j].StartsWith("--"))
                         {
                             break;
+                        }
+
+                        else if (a != "neutral" && a != "x86" && a != "x64" && a != "arm64")
+                        {
+                            Console.WriteLine($"The product arch {args[j]} is not supported.");
+                            return;
                         }
                         else
                         {
                             arch.Add(args[j].ToLower());
                         }
-                    }
-
-                    foreach (string a in arch)
-                    {
-                        if (a == null)
-                            continue;
-                        if (a.ToLower() != "neutral" && a.ToLower() != "x86" && a.ToLower() != "x64" && a.ToLower() != "arm64")
-                        {
-                            Console.WriteLine($"The product arch {a} is not supported.");
-                            return;
-                        }
-                    }
+                    }                                      
 
                     productArch = arch.ToArray();
                     break;
                 case "--skiplayoutparams":
                     skipLayoutParams = true;
                     break;
+                default:
+                    Console.WriteLine($"Command {args[i].ToLower()} cannot be recognized.");
+                    Environment.Exit(-1);
+                    break;
+                    
             }
         }
 
