@@ -23,7 +23,7 @@ public class PayloadValidationResult
         NotReverify,
         Reverify,
         Redownload,
-        Skip   ,    
+        Skip,
         Success
     }
 
@@ -31,7 +31,7 @@ public class PayloadValidationResult
     {
         DynamicEndpoint,
         NotExist,
-        NotVaild,        
+        NotVaild,
         NoSHA2Value
 
     }
@@ -58,6 +58,7 @@ public class VSLayoutFileChecker
     public static void Main(string[] args)
     {
 
+        
         string layoutPath = null!;
         string packagePath = null!;
         string catalogPath = null!;
@@ -212,10 +213,10 @@ public class VSLayoutFileChecker
 
                 Console.WriteLine();
                 Console.WriteLine($"The found manifest catalog :");
-                Console.WriteLine($"Manifest version :{channelManifest.manifestVersion}");
-                Console.WriteLine($"Product :{channelManifest.info.productName} {channelManifest.info.productLineVersion}");
-                Console.WriteLine($"Version :{channelManifest.info.productDisplayVersion}");
-                Console.WriteLine($"Required engine version :{channelManifest.engineVersion}");
+                Console.WriteLine($"    Manifest version :{channelManifest.manifestVersion}");
+                Console.WriteLine($"    Product :{channelManifest.info.productName} {channelManifest.info.productLineVersion}");
+                Console.WriteLine($"    Version :{channelManifest.info.productDisplayVersion}");
+                Console.WriteLine($"    Required engine version :{channelManifest.engineVersion}");
 
                 Console.WriteLine();
                 if (channelManifest.manifestVersion > new Version(1, 1))
@@ -232,6 +233,8 @@ public class VSLayoutFileChecker
                     //  return;
                 }
 
+                Console.WriteLine();//brake more one line for reading.
+
                 if (productID == null)
                 {
                     // get the product items in the catalog
@@ -239,7 +242,7 @@ public class VSLayoutFileChecker
                     Console.WriteLine("The Catalog contain following product:");
                     for (int i = 0; i < catalogProduct.Count; i++)
                     {
-                        Console.WriteLine($"{i + 1}: {catalogProduct[i].id};\t\t\t\t\t\tProduct Arch:{catalogProduct[i].productArch}");
+                        Console.WriteLine($"{i + 1,-2}: {catalogProduct[i].id,-70}Product Arch:{catalogProduct[i].productArch}");
                     }
 
                     //Console.WriteLine();
@@ -265,14 +268,17 @@ public class VSLayoutFileChecker
                     //}
                 }
 
+                Console.WriteLine();//brake more one line for reading.
 
                 List<ChannelPackage> packages = channelManifest.packages;// new List<ChannelPackage>();
-
-
                 if (packageId != null && packageId != "")
                     packages = channelManifest.FindPackageById(packageId);
 
-
+                if (packages.Count < 1)
+                {
+                    Console.WriteLine($"The packageID {packageId} is not found in catalog mainfest.");
+                    return;
+                }
 
 
 
@@ -377,7 +383,7 @@ public class VSLayoutFileChecker
                                     if (!VerifyFile(envirVarrible["[Payload]"], payload.sha256))
                                     {
                                         vaildResult.State = PayloadValidationResult.StateResult.NotVaild;
-
+                                        vaildResult.Action = PayloadValidationResult.FixAction.None;
 
                                         errPackagePayload[$"{packagePath}\\{payload.fileName}"] = vaildResult;
 
@@ -552,6 +558,9 @@ public class VSLayoutFileChecker
                         //console.WriteLine(package.layoutParams);
                     }
                 }
+
+                Console.WriteLine();//brake more one line for reading.
+
                 Console.ForegroundColor = ConsoleColor.Green;
                 Console.WriteLine("All files checking is done.");
                 Console.ForegroundColor = ConsoleColor.White;
@@ -610,7 +619,7 @@ public class VSLayoutFileChecker
                         case PayloadValidationResult.FixAction.Skip:
                             Console.ForegroundColor = ConsoleColor.Green;
                             Console.WriteLine($", Skip.");
-                            break;                 
+                            break;
 
                     }
 
