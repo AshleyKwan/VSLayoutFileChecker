@@ -212,10 +212,10 @@ public class VSLayoutFileChecker
 
                 Console.WriteLine();
                 Console.WriteLine($"The found manifest catalog :");
-                Console.WriteLine($"Manifest version :{channelManifest.manifestVersion}");
-                Console.WriteLine($"Product :{channelManifest.info.productName} {channelManifest.info.productLineVersion}");
-                Console.WriteLine($"Version :{channelManifest.info.productDisplayVersion}");
-                Console.WriteLine($"Required engine version :{channelManifest.engineVersion}");
+                Console.WriteLine($"    Manifest version :{channelManifest.manifestVersion}");
+                Console.WriteLine($"    Product :{channelManifest.info.productName} {channelManifest.info.productLineVersion}");
+                Console.WriteLine($"    Version :{channelManifest.info.productDisplayVersion}");
+                Console.WriteLine($"    Required engine version :{channelManifest.engineVersion}");
 
                 Console.WriteLine();
                 if (channelManifest.manifestVersion > new Version(1, 1))
@@ -231,6 +231,8 @@ public class VSLayoutFileChecker
                     //  Console.ReadKey();
                     //  return;
                 }
+
+                Console.WriteLine();//brake more one line for reading.
 
                 if (productID == null)
                 {
